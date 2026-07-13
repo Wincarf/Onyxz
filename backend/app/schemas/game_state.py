@@ -57,10 +57,16 @@ class Observation(BaseModel):
     time_of_day: Literal["day", "night", "dusk", "dawn"]
     is_in_danger: bool
     equipped_item: str
-    equipment: Equipment
+
+    # Make equipment optional with a sensible default so tests can construct minimal observations
+    equipment: Equipment = Field(default_factory=Equipment)
+
     inventory_summary: List[ItemStack] = Field(default_factory=list)
     nearby_blocks: List[NearbyBlock] = Field(default_factory=list)
     visible_blocks: List[VisibleBlock] = Field(default_factory=list)
     nearby_entities: List[NearbyEntity] = Field(default_factory=list)
-    terrain_relief: TerrainRelief
+
+    # terrain_relief can be omitted in minimal observations
+    terrain_relief: Optional[TerrainRelief] = None
+
     recent_events: List[str] = Field(default_factory=list)
