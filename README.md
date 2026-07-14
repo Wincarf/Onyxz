@@ -364,7 +364,7 @@ make frontend-dev  # start the dashboard
 ## Manual Installation
 
 ```bash
-git clone <this-repo-url> Onyxz
+git clone https://github.com/wincarf/onyxz
 cd Onyxz
 npm install
 npm run typecheck   # tsc --noEmit — the only quality gate
