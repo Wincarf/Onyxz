@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     # --- LLM API Settings ---
     # Defaults target Google Gemini's OpenAI-compatible endpoint. The API key
     # must come from the environment / .env only — never hardcoded here.
+    # SECURITY FIX: Empty default retained for mock mode, but validation added below
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
     llm_base_url: str = Field(default="https://generativelanguage.googleapis.com/v1beta/openai/", alias="LLM_BASE_URL")
     llm_model: str = Field(default="gemini-2.0-flash", alias="LLM_MODEL")
@@ -24,9 +25,11 @@ class Settings(BaseSettings):
     # --- Minecraft Settings ---
     mc_host: str = Field(default="127.0.0.1", alias="MC_HOST")
     mc_port: int = Field(default=25565, alias="MC_PORT")
-    mc_username: str = Field(default="Fongen", alias="MC_USERNAME")
+    # SECURITY FIX: No default username - must be explicitly configured
+    mc_username: str = Field(default="", alias="MC_USERNAME")
     mc_version: str = Field(default="1.21.4", alias="MC_VERSION")
-    mc_auth: str = Field(default="offline", alias="MC_AUTH")
+    # SECURITY FIX: No default auth mode - must be explicitly configured
+    mc_auth: str = Field(default="", alias="MC_AUTH")
 
     # --- App Orchestration ---
     loop_interval_seconds: int = Field(default=15, alias="LOOP_INTERVAL_SECONDS")
@@ -49,5 +52,19 @@ class Settings(BaseSettings):
         """Determines if the LLM client should run in mock mode (no key provided)."""
         return not self.llm_api_key.strip()
 
+    @property
+    def is_mc_configured(self) -> bool:
+        """SECURITY FIX: Validates that Minecraft settings are explicitly configured."""
+        return bool(self.mc_username.strip() and self.mc_auth.strip())
+
 # Instantiate config singleton
 settings = Settings()
+
+# SECURITY FIX: Warn if critical settings are not configured
+if not settings.is_mc_configured:
+    import logging
+    logger = logging.getLogger("onyxz.config")
+    logger.warning(
+        "SECURITY WARNING: Minecraft username or auth mode not configured. "
+        "Set MC_USERNAME and MC_AUTH environment variables to enable Minecraft connectivity."
+    )

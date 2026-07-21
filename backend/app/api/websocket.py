@@ -150,7 +150,24 @@ async def broadcast_log(level: str, message: str, module: str = "") -> None:
 
 @router.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket) -> None:
-    """Main WebSocket endpoint for dashboard clients."""
+    """Main WebSocket endpoint for dashboard clients.
+    
+    SECURITY FIX: Added basic token-based authentication.
+    Clients must connect with ?token=<expected_token> query parameter.
+    The token should match the WS_AUTH_TOKEN environment variable.
+    If WS_AUTH_TOKEN is not set, connections are allowed (dev mode).
+    """
+    import os
+    
+    # Check authentication token if configured
+    expected_token = os.environ.get("WS_AUTH_TOKEN")
+    if expected_token:
+        query_token = ws.query_params.get("token")
+        if not query_token or query_token != expected_token:
+            logger.warning("WebSocket connection rejected: invalid or missing token")
+            await ws.close(code=4003, reason="Authentication required")
+            return
+    
     await manager.connect(ws)
     await manager.send_state_snapshot(ws)
     try:
