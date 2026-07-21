@@ -37,7 +37,16 @@ class AutonomousPlanner:
         import json
         import os
         import time
-        memory_dir = settings.memory_dir
+        
+        # SECURITY FIX: Validate and sanitize memory_dir to prevent path traversal
+        memory_dir = os.path.normpath(settings.memory_dir)
+        # Ensure memory_dir is within allowed base directory (current working directory)
+        base_dir = os.path.abspath(os.getcwd())
+        abs_memory_dir = os.path.abspath(memory_dir)
+        if not abs_memory_dir.startswith(base_dir):
+            logger.error(f"[Memory] SECURITY VIOLATION: memory_dir '{memory_dir}' resolves outside base directory '{base_dir}'. Refusing to write.")
+            return
+        
         os.makedirs(memory_dir, exist_ok=True)
         memory_path = os.path.join(memory_dir, "planner_memory.json")
         try:
@@ -88,7 +97,16 @@ class AutonomousPlanner:
     def load_memory(self) -> None:
         import json
         import os
-        memory_path = os.path.join(settings.memory_dir, "planner_memory.json")
+        
+        # SECURITY FIX: Validate and sanitize memory_dir to prevent path traversal
+        memory_dir = os.path.normpath(settings.memory_dir)
+        base_dir = os.path.abspath(os.getcwd())
+        abs_memory_dir = os.path.abspath(memory_dir)
+        if not abs_memory_dir.startswith(base_dir):
+            logger.error(f"[Memory] SECURITY VIOLATION: memory_dir '{memory_dir}' resolves outside base directory '{base_dir}'. Refusing to read.")
+            return
+        
+        memory_path = os.path.join(memory_dir, "planner_memory.json")
         if not os.path.exists(memory_path):
             logger.info("[Memory] No saved memory found. Starting fresh.")
             self.history.clear()

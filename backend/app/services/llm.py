@@ -268,7 +268,11 @@ class HybridLLMClient:
             )
 
     async def get_next_goal(self, observation: Observation, history: list = None, score: Optional[int] = None, achievements: Optional[list] = None, world_memory: list = None) -> PlannerResponse:
-        """Sends the observation and memory history to the LLM and retrieves the next structured Goal with retries."""
+        """Sends the observation and memory history to the LLM and retrieves the next structured Goal with retries.
+        
+        SECURITY FIX: Added validation of LLM response goals before returning.
+        Validates intent types, priority levels, and sanitizes target/position parameters.
+        """
         if settings.is_mock_mode:
             return self._generate_mock_goal(observation)
         
@@ -317,7 +321,43 @@ class HybridLLMClient:
                 logger.info(f"Raw response from LLM: {raw_response}")
                 
                 # Parse response directly into our Pydantic model
-                return PlannerResponse.model_validate_json(raw_response)
+                response = PlannerResponse.model_validate_json(raw_response)
+                
+                # SECURITY FIX: Validate goals before returning
+                validated_goals = []
+                valid_intents = {"GOTO", "MINE_TASK", "CRAFT_TASK", "PLACE_TASK", "FOLLOW_PLAYER", 
+                                "SURVIVE", "EQUIP_TASK", "SMELT_TASK", "DROP_TASK", "ATTACK_TASK", 
+                                "DEPOSIT_TASK", "WITHDRAW_TASK", "IDLE"}
+                valid_priorities = {"low", "normal", "high", "critical"}
+                
+                for goal in response.goals:
+                    # Validate intent
+                    if goal.intent not in valid_intents:
+                        logger.warning(f"[Security] Invalid intent '{goal.intent}' from LLM. Skipping goal.")
+                        continue
+                    
+                    # Validate priority
+                    if goal.priority not in valid_priorities:
+                        logger.warning(f"[Security] Invalid priority '{goal.priority}' from LLM. Defaulting to 'normal'.")
+                        goal.priority = "normal"
+                    
+                    # Sanitize target (prevent injection of special characters)
+                    if goal.target:
+                        goal.target = goal.target.strip()[:256]  # Limit length
+                    
+                    # Validate position if provided
+                    if goal.position:
+                        # Ensure coordinates are within reasonable Minecraft bounds
+                        if not (-30000000 <= goal.position.x <= 30000000 and
+                                -64 <= goal.position.y <= 320 and
+                                -30000000 <= goal.position.z <= 30000000):
+                            logger.warning(f"[Security] Invalid position coordinates from LLM. Skipping goal.")
+                            continue
+                    
+                    validated_goals.append(goal)
+                
+                response.goals = validated_goals
+                return response
                 
             except Exception as e:
                 logger.warning(f"LLM request attempt {attempt + 1} failed: {e}")

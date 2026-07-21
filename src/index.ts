@@ -2,21 +2,10 @@ import { MinecraftBody } from "./body/minecraft-body.js";
 import { Planner } from "./brain/planner.js";
 import { ChatBrain } from "./brain/chat.js";
 import { AgentLoop } from "./agent/agent-loop.js";
-import { envInt, envStr, loadDefaultEnv } from "./env.js";
+import { envInt, envStr, envBool, envTemp, loadDefaultEnv } from "./env.js";
 import { DEFAULT_HUMANIZER, type HumanizerConfig } from "./util/humanize.js";
 
 loadDefaultEnv();
-
-function envBool(key: string, def: boolean): boolean {
-  const v = process.env[key];
-  if (v === undefined) return def;
-  return v === "true" || v === "1" || v === "yes";
-}
-
-/** Temperatures are stored as integers (0..200) in .env; OpenAI wants 0..2. */
-function envTemp(key: string, def: number): number {
-  return envInt(key, Math.round(def * 100)) / 100;
-}
 
 async function main(): Promise<void> {
   const personaName = envStr("PERSONA_NAME", "Fongen");
