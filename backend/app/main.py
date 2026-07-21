@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,12 +63,19 @@ app = FastAPI(
 )
 
 # Configure CORS Middleware so Frontend Dashboard can talk to us
+# SECURITY FIX: Restrict origins to trusted dashboard URLs only
+# In production, set DASHBOARD_URL env var to your frontend domain (e.g., https://dashboard.example.com)
+allowed_origins = [origin.strip() for origin in os.environ.get("DASHBOARD_URL", "").split(",") if origin.strip()]
+if not allowed_origins:
+    # Default to localhost for development
+    allowed_origins = ["http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:3000", "http://127.0.0.1:5173"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins for local testing
+    allow_origins=allowed_origins,  # Restricted to trusted origins only
     allow_credentials=True,
-    allow_methods=["*"],  # Allows GET, POST, OPTIONS, etc.
-    allow_headers=["*"],  # Allows all custom headers
+    allow_methods=["GET", "POST", "OPTIONS"],  # Explicit method list
+    allow_headers=["Content-Type", "Authorization"],  # Explicit header list
 )
 
 # Register our agent API routes
